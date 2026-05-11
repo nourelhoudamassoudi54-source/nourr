@@ -1,0 +1,157 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum RoleType {
+  ADMIN_RH
+  MANAGER
+  SALARIE
+}
+
+enum StatutTache {
+  A_FAIRE
+  EN_COURS
+  TERMINE
+}
+
+enum StatutParcours {
+  EN_COURS
+  COMPLETE
+  EN_RETARD
+}
+
+model Utilisateur {
+  id                Int      @id @default(autoincrement())
+  email             String   @unique
+  nom               String
+  prenom            String?
+  telephone         String?
+  motDePasse        String?
+  role              RoleType
+  lienActivation    String?
+  actif             Boolean  @default(false)
+  statutValidation  String   @default("en_attente")
+  motifRefus        String?
+  createdAt         DateTime @default(now())
+
+  adminRH           AdminRH?
+  manager           Manager?
+  salarie           Salarie?
+}
+
+model AdminRH {
+  id            Int         @id @default(autoincrement())
+  utilisateur   Utilisateur @relation(fields: [utilisateurId], references: [id])
+  utilisateurId Int         @unique
+  salariesCrees Salarie[]
+  parcoursCrees Parcours[]
+}
+
+model Manager {
+  id            Int         @id @default(autoincrement())
+  equipe        String?
+  utilisateur   Utilisateur @relation(fields: [utilisateurId], references: [id])
+  utilisateurId Int         @unique
+  salaries      Salarie[]
+}
+
+model Salarie {
+  id                   Int       @id @default(autoincrement())
+  profilComplet        Boolean   @default(false)
+  progression          Int       @default(0)
+  dateLimiteActivation DateTime?
+
+  utilisateur          Utilisateur @relation(fields: [utilisateurId], references: [id])
+  utilisateurId        Int         @unique
+
+  poste                Poste?    @relation(fields: [posteId], references: [id])
+  posteId              Int?
+
+  manager              Manager?  @relation(fields: [managerId], references: [id])
+  managerId            Int?
+
+  adminRH              AdminRH   @relation(fields: [adminRHId], references: [id])
+  adminRHId            Int
+
+  parcours             Parcours?
+  documents            Document[]
+  notifications        Notification[]
+  indicateur           IndicateurPerformance?
+}
+
+model Poste {
+  id          Int       @id @default(autoincrement())
+  titre       String
+  description String?
+  departement String?
+  salaries    Salarie[]
+}
+
+model Parcours {
+  id          Int            @id @default(autoincrement())
+  intitule    String
+  progression Int            @default(0)
+  statut      StatutParcours @default(EN_COURS)
+  createdAt   DateTime       @default(now())
+
+  salarie     Salarie        @relation(fields: [salarieId], references: [id])
+  salarieId   Int            @unique
+
+  adminRH     AdminRH        @relation(fields: [adminRHId], references: [id])
+  adminRHId   Int
+
+  taches      Tache[]
+}
+
+model Tache {
+  id          Int         @id @default(autoincrement())
+  titre       String
+  description String?
+  statut      StatutTache @default(A_FAIRE)
+  commentaire String?
+  termine     Boolean     @default(false)
+  dateLimite  DateTime?
+
+  parcours    Parcours    @relation(fields: [parcoursId], references: [id])
+  parcoursId  Int
+}
+
+model Document {
+  id        Int      @id @default(autoincrement())
+  nom       String
+  type      String
+  url       String
+  createdAt DateTime @default(now())
+
+  salarie   Salarie  @relation(fields: [salarieId], references: [id])
+  salarieId Int
+}
+
+model Notification {
+  id             Int       @id @default(autoincrement())
+  type           String
+  contenu        String
+  lienActivation String?
+  dateLimite     DateTime?
+  lu             Boolean   @default(false)
+  createdAt      DateTime  @default(now())
+
+  salarie        Salarie   @relation(fields: [salarieId], references: [id])
+  salarieId      Int
+}
+
+model IndicateurPerformance {
+  id                     Int     @id @default(autoincrement())
+  tauxAvancement         Float   @default(0)
+  nbTachesTerminees      Int     @default(0)
+  nbTachesEnRetard       Int     @default(0)
+  tauxCompletionParcours Float   @default(0)
+
+  salarie                Salarie @relation(fields: [salarieId], references: [id])
+  salarieId              Int     @unique
+}
